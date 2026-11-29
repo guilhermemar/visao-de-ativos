@@ -1,0 +1,244 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://visao-de-ativos.local/schemas/portfolio.schema.json",
+  "title": "Visão de Ativos — Portfolio JSON",
+  "description": "Esquema oficial de validação do arquivo JSON de carteira do produto Visão de Ativos (PRD-001, Seção 11).",
+  "type": "object",
+  "required": ["meta", "ativos"],
+  "additionalProperties": true,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["versao", "gerado_em"],
+      "additionalProperties": true,
+      "properties": {
+        "projeto": {
+          "type": ["string", "null"],
+          "description": "Identificador do projeto (ex.: visao-de-ativos)."
+        },
+        "versao": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(-\\d+)?$",
+          "description": "Versão do esquema no formato YYYY-MM-DD com sufixo -N opcional."
+        },
+        "gerado_em": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data e hora de geração em ISO 8601."
+        },
+        "fonte_relatorio": {
+          "type": ["string", "null"],
+          "description": "Nome do arquivo de origem do relatório."
+        }
+      }
+    },
+    "benchmarks": {
+      "type": ["object", "null"],
+      "additionalProperties": true,
+      "properties": {
+        "cdi": { "$ref": "#/definitions/benchmarkSerie" },
+        "ifix": { "$ref": "#/definitions/benchmarkSerie" },
+        "ibovespa": { "$ref": "#/definitions/benchmarkSerie" }
+      }
+    },
+    "ativos": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/ativo" }
+    }
+  },
+  "definitions": {
+    "benchmarkSerie": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["data", "acumulado"],
+        "additionalProperties": true,
+        "properties": {
+          "data": { "type": "string", "format": "date" },
+          "acumulado": { "type": "number" }
+        }
+      }
+    },
+    "ativo": {
+      "type": "object",
+      "required": ["ticker", "tipo_ativo"],
+      "additionalProperties": true,
+      "properties": {
+        "ticker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Código único do ativo na carteira (ex.: KNRI11, PETR4)."
+        },
+        "tipo_ativo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Classificação do ativo: FII ou ACAO (valores desconhecidos exibem selo na seção Ações conforme RN01)."
+        },
+        "nome": {
+          "type": ["string", "null"]
+        },
+        "posicao": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "properties": {
+            "quantidade": { "type": ["number", "null"] },
+            "preco_atual": { "type": ["number", "null"] },
+            "preco_medio": { "type": ["number", "null"] },
+            "preco_medio_com_proventos": { "type": ["number", "null"] },
+            "total_investido": { "type": ["number", "null"] },
+            "variacao_dia": { "type": ["number", "null"] },
+            "rendimento": { "type": ["number", "null"] },
+            "rentabilidade": { "type": ["number", "null"] },
+            "rendimento_com_proventos": { "type": ["number", "null"] },
+            "rentabilidade_com_proventos": { "type": ["number", "null"] }
+          }
+        },
+        "indicadores": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "properties": {
+            "pvp": { "type": ["number", "null"] },
+            "dy_12m": { "type": ["number", "null"] },
+            "valor_patrimonial_cota": { "type": ["number", "null"] },
+            "patrimonio_liquido": { "type": ["number", "null"] },
+            "liquidez_diaria": { "type": ["number", "null"] },
+            "segmento": { "type": ["string", "null"] },
+            "proximo_provento": {
+              "type": ["object", "null"],
+              "additionalProperties": true,
+              "properties": {
+                "data_com": { "type": ["string", "null"], "format": "date" },
+                "data_pagamento": { "type": ["string", "null"], "format": "date" },
+                "valor": { "type": ["number", "null"] }
+              }
+            }
+          }
+        },
+        "fii": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "properties": {
+            "classificacao": {
+              "type": ["string", "null"],
+              "description": "Classificação do FII: papel ou tijolo."
+            },
+            "subtipo": { "type": ["string", "null"] },
+            "gestora": { "type": ["string", "null"] },
+            "vacancia_fisica": { "type": ["number", "null"] },
+            "vacancia_financeira": { "type": ["number", "null"] },
+            "taxa_administracao": { "type": ["number", "null"] },
+            "cotistas": { "type": ["number", "null"] },
+            "alavancagem": { "type": ["number", "null"] },
+            "papel": {
+              "type": ["object", "null"],
+              "additionalProperties": true,
+              "properties": {
+                "indexadores": {
+                  "type": ["array", "null"],
+                  "items": { "type": "string" }
+                },
+                "duration": { "type": ["number", "null"] },
+                "inadimplencia": { "type": ["number", "null"] },
+                "ltv": { "type": ["number", "null"] }
+              }
+            },
+            "imoveis": {
+              "type": ["array", "null"],
+              "items": { "$ref": "#/definitions/imovel" }
+            }
+          }
+        },
+        "acao": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "properties": {
+            "setor": { "type": ["string", "null"] },
+            "subsetor": { "type": ["string", "null"] },
+            "p_l": { "type": ["number", "null"] },
+            "roe": { "type": ["number", "null"] },
+            "margem_liquida": { "type": ["number", "null"] },
+            "payout": { "type": ["number", "null"] },
+            "divida_liquida_ebitda": { "type": ["number", "null"] },
+            "valor_mercado": { "type": ["number", "null"] }
+          }
+        },
+        "historico_precos": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["data", "fechamento"],
+            "additionalProperties": true,
+            "properties": {
+              "data": { "type": "string", "format": "date" },
+              "fechamento": { "type": "number" }
+            }
+          }
+        },
+        "historico_proventos": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["tipo"],
+            "additionalProperties": true,
+            "properties": {
+              "tipo": { "type": "string", "minLength": 1 },
+              "data_com": { "type": ["string", "null"], "format": "date" },
+              "data_pagamento": { "type": ["string", "null"], "format": "date" },
+              "valor_bruto": { "type": ["number", "null"] },
+              "valor_liquido": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "fatos_relevantes": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/definitions/fatoRelevante" }
+        }
+      }
+    },
+    "imovel": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "nome": { "type": ["string", "null"] },
+        "cidade": { "type": ["string", "null"] },
+        "uf": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z]{2}$"
+        },
+        "tipo": { "type": ["string", "null"] },
+        "foto_url": { "type": ["string", "null"] },
+        "fonte_url": { "type": ["string", "null"] },
+        "area_m2": { "type": ["number", "null"] },
+        "ocupacao": { "type": ["number", "null"] },
+        "vacancia": { "type": ["number", "null"] },
+        "participacao_receita_pct": { "type": ["number", "null"] }
+      }
+    },
+    "fatoRelevante": {
+      "type": "object",
+      "required": ["data", "categoria", "resumo"],
+      "additionalProperties": true,
+      "properties": {
+        "data": { "type": "string", "format": "date" },
+        "categoria": { "type": "string", "minLength": 1 },
+        "status": { "type": ["string", "null"] },
+        "resumo": { "type": "string", "minLength": 1 },
+        "data_evento": { "type": ["string", "null"], "format": "date" },
+        "data_votacao": { "type": ["string", "null"], "format": "date" },
+        "requer_votacao": { "type": ["boolean", "null"] },
+        "fontes": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["titulo", "url"],
+            "additionalProperties": true,
+            "properties": {
+              "titulo": { "type": "string" },
+              "url": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

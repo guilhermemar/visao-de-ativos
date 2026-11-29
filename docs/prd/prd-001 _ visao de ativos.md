@@ -6,7 +6,7 @@
 | ID do PRD | PRD-001 |
 | Produto | Visão de Ativos |
 | Tipo | product |
-| Versão | 2026-11-29 |
+| Versão | 2026-11-29-2 |
 | Status | active |
 | Autor | Mar, Guilherme |
 | Data | 29/11/2026 |
@@ -103,7 +103,7 @@ A **Visão de Ativos** é uma página web de leitura que ajuda um investidor pes
 ### RF02 — Validação do JSON e da versão
 - **Prioridade:** Must
 - **Ator:** P01
-- **Descrição:** O sistema DEVE validar o JSON (modelo da seção 11) com um validador próprio em TypeScript, sem biblioteca de esquema. DEVE verificar que `meta`, `ativos[].ticker` e `ativos[].tipo_ativo` existem e têm o tipo correto, e DEVE tratar todos os demais campos como opcionais. Campos com tipo errado ou desconhecidos fora desse conjunto DEVEM ser ignorados (aparecem como "—"), sem quebrar a página. O sistema DEVE comparar `meta.versao` com a versão esperada pela página.
+- **Descrição:** O sistema DEVE validar o JSON contra o JSON Schema oficial (`schemas/portfolio.schema.json`, modelo da seção 11) usando `ajv` (com `ajv-formats`). DEVE verificar que `meta`, `ativos[].ticker` e `ativos[].tipo_ativo` existem e têm o tipo correto, e DEVE tratar todos os demais campos como opcionais. Campos com tipo errado ou desconhecidos fora desse conjunto DEVEM ser ignorados (aparecem como "—"), sem quebrar a página. O sistema DEVE comparar `meta.versao` com a versão esperada pela página.
 - **Entradas:** `meta.versao` (texto, formato `YYYY-MM-DD`, com sufixo opcional `-N`).
 - **Comportamento / fluxo:**
   1. Valida a estrutura do arquivo.
@@ -351,9 +351,9 @@ A **Visão de Ativos** é uma página web de leitura que ajuda um investidor pes
 | RNF04 | Acessibilidade | Navegação por teclado, `aria-expanded` nas linhas, foco controlado nos modais, contraste mínimo AA, informação não depende só de cor. | Auditoria com Lighthouse e teste manual |
 | RNF05 | Usabilidade | Tema claro e escuro; estados vazios e mensagens de erro claras. | Revisão manual |
 | RNF06 | Compatibilidade | Navegadores atuais: Chrome, Firefox, Edge e Safari. | Teste manual |
-| RNF07 | Manutenibilidade | Tipos do JSON declarados em TypeScript (interfaces) e validação feita por funções próprias; TypeScript em modo estrito. | Revisão de código |
+| RNF07 | Manutenibilidade | Tipos do JSON declarados em TypeScript (interfaces) alinhados a `schemas/portfolio.schema.json` e validação feita via JSON Schema (`ajv`); TypeScript em modo estrito. | Revisão de código |
 | RNF08 | Persistência | Chaves do localStorage com prefixo `visao-de-ativos:`. | Inspecionar o Application Storage |
-| RNF09 | Compatibilidade técnica | Uso apenas da stack definida na seção 10: React, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix UI), Recharts e Lucide React. | Revisão do package.json |
+| RNF09 | Compatibilidade técnica | Uso apenas da stack definida na seção 10: React, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix UI), Recharts, Lucide React e Ajv (`ajv` / `ajv-formats`). | Revisão do package.json |
 
 ## 9. Fluxos e telas
 
@@ -398,6 +398,7 @@ A **Visão de Ativos** é uma página web de leitura que ajuda um investidor pes
 | Componentes | shadcn/ui (sobre Radix UI) | Modais, seletores, chaves liga/desliga, menus, acordeões |
 | Gráficos | Recharts | Barras empilhadas de proventos, linhas de cotação, donuts de alocação |
 | Ícones | Lucide React | Alertas, ordenação, expandir, fatos relevantes |
+| Validação | Ajv (`ajv` + `ajv-formats`) | Validação do JSON enviado no upload contra `schemas/portfolio.schema.json` |
 - **Restrição de negócio:** a página é de consulta; não recomenda compra ou venda.
 - **Restrição legal/regulatória:** os dados da carteira não saem do navegador do usuário (privacidade/LGPD). A página exibe informações públicas de mercado com a ressalva de que não constituem recomendação de investimento.
 - **Premissas:** o JSON segue o esquema da seção 11; o relatório do usuário contém, por ativo, quantidade, preço atual, preço médio, total investido, variação do dia, rentabilidade, rentabilidade com proventos, preço médio com proventos, rendimento e rendimento com proventos; ativos sem preço médio (ex.: SNME11) são possíveis.
@@ -479,6 +480,7 @@ O arquivo JSON é a única entrada da página. Todos os campos são opcionais, e
 | Q03 | A Visão geral deve respeitar os filtros das seções? | [a definir] | Resolvida | Não, sempre a carteira inteira (RF15) |
 | Q04 | A projeção de renda deve considerar só a média de 12 meses, ou também pagamentos futuros já anunciados? | [a definir] | Aberta | Por ora, média de 12 meses, com pagamentos anunciados exibidos à parte (RN08) |
 | Q05 | Definir o autor do documento. | Mar, Guilherme | Resolvida | Mar, Guilherme |
+| Q06 | A validação do JSON no upload deve usar código próprio em TS ou JSON Schema? | Mar, Guilherme | Resolvida | Usar JSON Schema (`schemas/portfolio.schema.json`) com `ajv` e `ajv-formats` (RF02, RNF07) |
 | R01 | Risco: fotos de imóveis por link podem ficar indisponíveis ou ser bloqueadas. | — | Aberta | Mitigação: placeholder (RF11) |
 | R02 | Risco: classificação em FIIs e ações depende do campo `tipo_ativo`; tickers ambíguos (ex.: unit "11" que não é FII) podem ser classificados errado. | — | Aberta | Mitigação: a classificação é feita pelo gerador do JSON, não pela página (RN01) |
 
@@ -511,3 +513,4 @@ O arquivo JSON é a única entrada da página. Todos os campos são opcionais, e
 | 2026-11-22 | 22/11/2026 | [a definir] | Criação do documento no template padrão, com página única rolável (sem abas), upload manual como única fonte, proventos em barras empilhadas por tipo, fatos com links de fonte, alertas configuráveis e Visão geral |
 | 2026-11-22-2 | 22/11/2026 | Mar, Guilherme | Inclusão da stack técnica (React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Recharts, Lucide React), sem Zod; validação do JSON por código próprio; gráficos de alocação em donut |
 | 2026-11-29 | 29/11/2026 | Mar, Guilherme | Atualização da Seção 9.3 com a especificação visual final e mapeamento das telas aprovadas conforme nomenclatura do Canvas (`01 - Tela Upload json`, `02 - Tela Principal` com áreas expandidas integradas, `03 - Modal Fatos Relevantes`, `04 - Modal Portfolio Imóveis` e `05 - Modal Configurações`) |
+| 2026-11-29-2 | 29/11/2026 | Mar, Guilherme | Adoção de JSON Schema (`schemas/portfolio.schema.json`) com `ajv` e `ajv-formats` para validação do upload (RF02, RNF07, RNF09, Seção 10 e Q06) |
