@@ -57,6 +57,40 @@ const defaultConfig: AppConfig = {
 const formatCurrency = (value: Maybe<number>, digits = 2) => value == null || !Number.isFinite(value) ? '—' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
 const formatNumber = (value: Maybe<number>, digits = 2) => value == null || !Number.isFinite(value) ? '—' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
 const formatPercent = (value: Maybe<number>, fraction = true) => value == null || !Number.isFinite(value) ? '—' : `${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value * (fraction ? 100 : 1))}%`
+const averageCostValue = (asset: Asset) => {
+  const position = asset.posicao
+  return position?.quantidade != null && position.preco_medio != null ? position.quantidade * position.preco_medio : null
+}
+const investedValue = (asset: Asset) => {
+  const averageCost = averageCostValue(asset)
+  if (averageCost != null) return averageCost
+  const position = asset.posicao
+  return position?.total_investido ?? null
+}
+const currentValue = (asset: Asset) => asset.posicao?.quantidade != null && asset.posicao.preco_atual != null ? asset.posicao.quantidade * asset.posicao.preco_atual : null
+const capitalReturnValue = (asset: Asset) => {
+  const current = currentValue(asset)
+  const invested = investedValue(asset)
+  return current == null || invested == null ? null : current - invested
+}
+const capitalReturnPercent = (asset: Asset) => {
+  const invested = investedValue(asset)
+  const gain = capitalReturnValue(asset)
+  return invested == null || invested === 0 || gain == null ? null : gain / invested
+}
+const totalReturnValue = (asset: Asset) => {
+  const position = asset.posicao
+  const current = currentValue(asset)
+  if (position?.quantidade != null && position.preco_medio_com_proventos != null && current != null) {
+    return current - position.quantidade * position.preco_medio_com_proventos
+  }
+  return position?.rendimento_com_proventos ?? null
+}
+const totalReturnPercent = (asset: Asset) => {
+  const invested = investedValue(asset)
+  const gain = totalReturnValue(asset)
+  return invested == null || invested === 0 || gain == null ? asset.posicao?.rentabilidade_com_proventos ?? null : gain / invested
+}
 const formatDate = (value?: string | null) => {
   if (typeof value !== 'string' || !value) return '—'
   const date = new Date(`${value.slice(0, 10)}T12:00:00`)
@@ -65,8 +99,8 @@ const formatDate = (value?: string | null) => {
 const valueAt = (asset: Asset, key: string): number | null => {
   const map: Record<string, Maybe<number>> = {
     pvp: asset.indicadores?.pvp, dy: asset.indicadores?.dy_12m, preco: asset.posicao?.preco_atual,
-    pm: asset.posicao?.preco_medio, retorno: asset.posicao?.rentabilidade,
-    retornoProventos: asset.posicao?.rentabilidade_com_proventos, vacancia: asset.fii?.vacancia_fisica,
+    pm: asset.posicao?.preco_medio, saldoAgora: currentValue(asset), totalInvestido: averageCostValue(asset), retorno: capitalReturnPercent(asset),
+    retornoProventos: totalReturnPercent(asset), vacancia: asset.fii?.vacancia_fisica,
     liquidez: asset.indicadores?.liquidez_diaria, pl: asset.acao?.p_l, roe: asset.acao?.roe,
     payout: asset.acao?.payout, mercado: asset.acao?.valor_mercado,
   }
@@ -209,7 +243,6 @@ function App() {
       setPortfolio(result.value)
       setVersionWarning(getVersionWarning(result.value))
       try { localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(result.value)); setStorageWarning(false) } catch { setStorageWarning(true) }
-      window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch { setMessage('Arquivo inválido: não é um JSON bem formado') }
   }
   const clearPortfolio = () => {
@@ -219,7 +252,7 @@ function App() {
   }
 
   const anchors = [{ id: 'resumo', label: 'Resumo' }, { id: 'fiis', label: 'FIIs' }, { id: 'acoes', label: 'Ações' }, { id: 'visao-geral', label: 'Visão geral' }]
-  const goTo = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiveAnchor(id); setMobileNavOpen(false) }
+  const goTo = (id: string) => { document.getElementById(id)?.scrollIntoView({ block: 'start' }); setActiveAnchor(id); setMobileNavOpen(false) }
 
   return (
     <div className="app-shell">
@@ -255,8 +288,8 @@ function App() {
             <PendingBanner assets={portfolio.ativos} open={bannerOpen} setOpen={setBannerOpen} onSelect={(asset) => { const section = asset.tipo_ativo === 'FII' ? 'fiis' : 'acoes'; if (config.collapsed[section]) persistConfig({ ...config, collapsed: { ...config.collapsed, [section]: false } }); setFocusTicker(asset.ticker); setModal({ kind: 'facts', asset }); goTo(section) }} config={config} />
             <PortfolioSummary portfolio={portfolio} />
             {message && <div className="alert error-alert" role="alert"><AlertTriangle size={17} />{message}</div>}
-            <AssetSection id="fiis" title="Fundos de Investimento Imobiliário" icon={<Building2 size={17} />} assets={portfolio.ativos.filter((asset) => asset.tipo_ativo === 'FII')} config={config} setConfig={persistConfig} onModal={setModal} focusTicker={focusTicker} />
-            <AssetSection id="acoes" title="Ações e Participações" icon={<Activity size={17} />} assets={portfolio.ativos.filter((asset) => asset.tipo_ativo !== 'FII')} config={config} setConfig={persistConfig} onModal={setModal} focusTicker={focusTicker} />
+            <AssetSection id="fiis" title="Fundos de Investimento Imobiliário" icon={<Building2 size={17} />} assets={portfolio.ativos.filter((asset) => asset.tipo_ativo === 'FII')} config={config} setConfig={persistConfig} onModal={setModal} focusTicker={focusTicker} onFocusHandled={() => setFocusTicker('')} />
+            <AssetSection id="acoes" title="Ações e Participações" icon={<Activity size={17} />} assets={portfolio.ativos.filter((asset) => asset.tipo_ativo !== 'FII')} config={config} setConfig={persistConfig} onModal={setModal} focusTicker={focusTicker} onFocusHandled={() => setFocusTicker('')} />
             <Overview portfolio={portfolio} />
           </main>
           <footer className="site-footer page-width"><span>Visão de Ativos <strong>· JSON {portfolio.meta.versao}</strong></span><span>Os dados permanecem no navegador. As informações são analíticas e não constituem recomendação de investimento.</span></footer>
@@ -287,10 +320,10 @@ function PortfolioSummary({ portfolio }: { portfolio: Portfolio }) {
   const totals = portfolio.ativos.reduce((acc, asset) => {
     const pos = asset.posicao
     const quantity = pos?.quantidade ?? 0
-    acc.invested += pos?.total_investido ?? 0
-    acc.current += quantity * (pos?.preco_atual ?? 0)
-    acc.returnCapital += pos?.rendimento ?? 0
-    acc.returnTotal += pos?.rendimento_com_proventos ?? 0
+    acc.invested += investedValue(asset) ?? 0
+    acc.current += currentValue(asset) ?? 0
+    acc.returnCapital += capitalReturnValue(asset) ?? 0
+    acc.returnTotal += totalReturnValue(asset) ?? 0
     const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 12)
     acc.income += (asset.historico_proventos ?? []).filter((item) => new Date(`${(item.data_pagamento ?? item.data_com ?? '').slice(0, 10)}T12:00:00`) >= cutoff).reduce((sum, item) => sum + (item.valor_liquido ?? item.valor_bruto ?? 0) * quantity, 0)
     return acc
@@ -306,7 +339,7 @@ function PortfolioSummary({ portfolio }: { portfolio: Portfolio }) {
 }
 
 type SortState = { key: string; direction: 'asc' | 'desc' } | null
-function AssetSection({ id, title, icon, assets, config, setConfig, onModal, focusTicker }: { id: string; title: string; icon: React.ReactNode; assets: Asset[]; config: AppConfig; setConfig: (config: AppConfig) => void; onModal: (state: ModalState) => void; focusTicker: string }) {
+function AssetSection({ id, title, icon, assets, config, setConfig, onModal, focusTicker, onFocusHandled }: { id: string; title: string; icon: React.ReactNode; assets: Asset[]; config: AppConfig; setConfig: (config: AppConfig) => void; onModal: (state: ModalState) => void; focusTicker: string; onFocusHandled: () => void }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortState>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -333,9 +366,9 @@ function AssetSection({ id, title, icon, assets, config, setConfig, onModal, foc
   useEffect(() => {
     if (focusTicker && assets.some((asset) => asset.ticker === focusTicker)) {
       setExpanded(focusTicker)
-      window.setTimeout(() => document.getElementById(`asset-${focusTicker}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80)
+      onFocusHandled()
     }
-  }, [assets, focusTicker])
+  }, [assets, focusTicker, onFocusHandled])
   const filtered = useMemo(() => assets.filter((asset) => {
     if (!asset.ticker.toLowerCase().includes(query.trim().toLowerCase())) return false
     const haystack = [asset.nome, asset.indicadores?.segmento, asset.fii?.classificacao, asset.fii?.subtipo, asset.fii?.gestora, asset.acao?.setor, asset.acao?.subsetor, ...(asset.fii?.papel?.indexadores ?? [])].filter(Boolean).join(' ').toLowerCase()
@@ -353,7 +386,7 @@ function AssetSection({ id, title, icon, assets, config, setConfig, onModal, foc
     }
     if (Object.entries(selectedFilters).some(([key, selected]) => selected.length && !selected.some((value) => filterValues[key]?.includes(value)))) return false
     if (filterFlags.voting && !(config.alerts.AL04.enabled && pendingFacts(asset).some((fact) => fact.categoria === 'votacao' || Boolean(fact.data_votacao)))) return false
-    if (filterFlags.alertLoss && !(config.alerts.AL01.enabled && ret != null && ret <= -(config.alerts.AL01.threshold ?? 30) / 100) && !(config.alerts.AL02.enabled && asset.posicao?.rentabilidade_com_proventos != null && asset.posicao.rentabilidade_com_proventos <= -(config.alerts.AL02.threshold ?? 30) / 100)) return false
+    if (filterFlags.alertLoss && !(config.alerts.AL01.enabled && ret != null && ret <= -(config.alerts.AL01.threshold ?? 30) / 100) && !(config.alerts.AL02.enabled && (totalReturnPercent(asset) ?? Infinity) <= -(config.alerts.AL02.threshold ?? 30) / 100)) return false
     if (filterFlags.alertValuation && !(config.alerts.AL05.enabled && asset.indicadores?.pvp != null && asset.indicadores.pvp < (config.alerts.AL05.threshold ?? 0.9)) && !(config.alerts.AL06.enabled && asset.indicadores?.dy_12m != null && asset.indicadores.dy_12m > (config.alerts.AL06.threshold ?? 12) / 100)) return false
     const rangeFields: [string, string, number][] = [['dy', 'dy', 100], ['price', 'preco', 1], ['return', 'retorno', 100], ['returnTotal', 'retornoProventos', 100], ['vacancy', 'vacancia', 100], ['liquidity', 'liquidez', 1], ['roe', 'roe', 100], ['payout', 'payout', 100], ['market', 'mercado', 1]]
     for (const [key, valueKey, scale] of rangeFields) {
@@ -370,16 +403,16 @@ function AssetSection({ id, title, icon, assets, config, setConfig, onModal, foc
     if (bv == null) return -1
     return (av - bv) * (sort.direction === 'asc' ? 1 : -1)
   }), [assets, query, sort, returnOnly, filterText, minPvp, maxPvp, rangeKey, selectedFilters, extraRanges, filterFlags, config])
-  const invested = assets.reduce((sum, asset) => sum + (asset.posicao?.total_investido ?? 0), 0)
-  const current = assets.reduce((sum, asset) => sum + (asset.posicao?.quantidade ?? 0) * (asset.posicao?.preco_atual ?? 0), 0)
-  const capitalReturn = assets.reduce((sum, asset) => sum + (asset.posicao?.rendimento ?? 0), 0)
-  const totalReturn = assets.reduce((sum, asset) => sum + (asset.posicao?.rendimento_com_proventos ?? 0), 0)
+  const invested = assets.reduce((sum, asset) => sum + (investedValue(asset) ?? 0), 0)
+  const current = assets.reduce((sum, asset) => sum + (currentValue(asset) ?? 0), 0)
+  const capitalReturn = assets.reduce((sum, asset) => sum + (capitalReturnValue(asset) ?? 0), 0)
+  const totalReturn = assets.reduce((sum, asset) => sum + (totalReturnValue(asset) ?? 0), 0)
   const sortToggle = (key: string) => setSort((previous) => previous?.key !== key ? { key, direction: 'asc' } : previous.direction === 'asc' ? { key, direction: 'desc' } : null)
   const clearFilters = () => { setQuery(''); setFilterText(''); setMinPvp(''); setMaxPvp(''); setReturnOnly('all'); setSelectedFilters({}); setExtraRanges({}); setFilterFlags({ voting: false, alertLoss: false, alertValuation: false }) }
   const columns = id === 'fiis' ? [
-    { key: 'pvp', label: 'P/VP' }, { key: 'dy', label: 'DY 12M' }, { key: 'preco', label: 'Preço atual' }, { key: 'pm', label: 'Preço médio' }, { key: 'retorno', label: 'Rend. capital' }, { key: 'retornoProventos', label: 'Rend. c/ prov.' },
+    { key: 'preco', label: 'Preço atual' }, { key: 'saldoAgora', label: 'Saldo agora' }, { key: 'pm', label: 'Preço médio' }, { key: 'totalInvestido', label: 'Total investido' }, { key: 'retorno', label: 'Rend. capital' }, { key: 'retornoProventos', label: 'Rend. c/ prov.' }, { key: 'pvp', label: 'P/VP' }, { key: 'dy', label: 'DY 12M' },
   ] : [
-    { key: 'pl', label: 'P/L' }, { key: 'roe', label: 'ROE' }, { key: 'preco', label: 'Preço atual' }, { key: 'pm', label: 'Preço médio' }, { key: 'retorno', label: 'Rend. capital' }, { key: 'retornoProventos', label: 'Rend. c/ prov.' },
+    { key: 'preco', label: 'Preço atual' }, { key: 'saldoAgora', label: 'Saldo agora' }, { key: 'pm', label: 'Preço médio' }, { key: 'totalInvestido', label: 'Total investido' }, { key: 'retorno', label: 'Rend. capital' }, { key: 'retornoProventos', label: 'Rend. c/ prov.' }, { key: 'pl', label: 'P/L' }, { key: 'roe', label: 'ROE' },
   ]
   return <section id={id} className="asset-section section-anchor">
     <div className="asset-section-heading"><div className="section-title"><span className="section-icon">{icon}</span><h2>{title}</h2><span className="count-pill">{assets.length} {assets.length === 1 ? 'ativo' : 'ativos'}</span></div><div className="section-totals"><span>Investido <strong>{formatCurrency(invested)}</strong></span><span>Atual <strong>{formatCurrency(current)}</strong></span><span>Rend. <strong className={capitalReturn >= 0 ? 'text-positive' : 'text-negative'}>{formatCurrency(capitalReturn)}</strong></span><span>C/ proventos <strong className={totalReturn >= 0 ? 'text-positive' : 'text-negative'}>{formatCurrency(totalReturn)}</strong></span><button className="collapse-section" aria-expanded={!sectionCollapsed} aria-label={sectionCollapsed ? 'Expandir seção' : 'Recolher seção'} onClick={() => setConfig({ ...config, collapsed: { ...config.collapsed, [id]: !sectionCollapsed } })}>{sectionCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button></div></div>
@@ -394,32 +427,34 @@ function AssetSection({ id, title, icon, assets, config, setConfig, onModal, foc
         </div>
         <div className="advanced-toggles"><button className={`filter-chip ${returnOnly === 'profit' ? 'selected' : ''}`} onClick={() => setReturnOnly(returnOnly === 'profit' ? 'all' : 'profit')}>Com lucro</button><button className={`filter-chip ${returnOnly === 'loss' ? 'selected' : ''}`} onClick={() => setReturnOnly(returnOnly === 'loss' ? 'all' : 'loss')}>Com prejuízo</button><button className={`filter-chip ${filterFlags.voting ? 'selected' : ''}`} onClick={() => setFilterFlags({ ...filterFlags, voting: !filterFlags.voting })}>Votação aberta</button><button className={`filter-chip ${filterFlags.alertLoss ? 'selected' : ''}`} onClick={() => setFilterFlags({ ...filterFlags, alertLoss: !filterFlags.alertLoss })}>Alerta de perda</button><button className={`filter-chip ${filterFlags.alertValuation ? 'selected' : ''}`} onClick={() => setFilterFlags({ ...filterFlags, alertValuation: !filterFlags.alertValuation })}>Alerta P/VP ou DY</button></div>
       </div>}
-      {filtered.length === 0 ? <div className="empty-results"><Search size={21} /><strong>Nenhum ativo corresponde aos filtros</strong><button className="button button-outline" onClick={clearFilters}>Limpar filtros</button></div> : <div className="table-wrap"><table className="asset-table"><thead><tr><th className="ticker-col">Ticker / {id === 'fiis' ? 'segmento' : 'setor'}</th>{columns.map((column) => <th key={column.key}><button className="sort-button" onClick={() => sortToggle(column.key)}>{column.label}{sort?.key === column.key ? sort.direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowDownUp size={11} />}</button></th>)}<th className="facts-col">Fatos</th><th aria-label="Expandir" /></tr></thead><tbody>{filtered.map((asset) => <AssetRow key={asset.ticker} asset={asset} isExpanded={expanded === asset.ticker} onExpand={() => setExpanded(expanded === asset.ticker ? null : asset.ticker)} onModal={onModal} config={config} columns={columns} />)}</tbody></table></div>}
+      {filtered.length === 0 ? <div className="empty-results"><Search size={21} /><strong>Nenhum ativo corresponde aos filtros</strong><button className="button button-outline" onClick={clearFilters}>Limpar filtros</button></div> : <div className="table-wrap"><table className="asset-table"><thead><tr><th className="ticker-col">Ticker / {id === 'fiis' ? 'segmento' : 'setor'}</th><th className="quantity-col">Quantidade</th>{columns.map((column) => <th key={column.key}><button className="sort-button" onClick={() => sortToggle(column.key)}>{column.label}{sort?.key === column.key ? sort.direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowDownUp size={11} />}</button></th>)}<th className="facts-col">Fatos</th><th aria-label="Expandir" /></tr></thead><tbody>{filtered.map((asset) => <AssetRow key={asset.ticker} asset={asset} isExpanded={expanded === asset.ticker} onExpand={() => setExpanded(expanded === asset.ticker ? null : asset.ticker)} onModal={onModal} config={config} columns={columns} />)}</tbody></table></div>}
     </>}
   </section>
 }
 
 function AssetRow({ asset, isExpanded, onExpand, onModal, config, columns }: { asset: Asset; isExpanded: boolean; onExpand: () => void; onModal: (state: ModalState) => void; config: AppConfig; columns: { key: string; label: string }[] }) {
-  const loss = config.alerts.AL01.enabled && (asset.posicao?.rentabilidade ?? 0) <= -(config.alerts.AL01.threshold ?? 30) / 100
+  const loss = config.alerts.AL01.enabled && (capitalReturnPercent(asset) ?? 0) <= -(config.alerts.AL01.threshold ?? 30) / 100
   const risk = config.alerts.AL07.enabled && (asset.posicao?.preco_atual ?? Infinity) < (config.alerts.AL07.threshold ?? 1)
   const facts = asset.fatos_relevantes ?? []
   const priceValue = (key: string) => {
     if (key === 'pvp') return <span>{formatNumber(valueAt(asset, key))}{config.alerts.AL05.enabled && valueAt(asset, key) != null && valueAt(asset, key)! < (config.alerts.AL05.threshold ?? 0.9) && <span className="mini-badge badge-blue cell-badge">Baixo</span>}</span>
     if (key === 'dy') return <span>{formatPercent(valueAt(asset, key))}{config.alerts.AL06.enabled && valueAt(asset, key) != null && valueAt(asset, key)! > (config.alerts.AL06.threshold ?? 12) / 100 && <span className="mini-badge badge-amber cell-badge">Alto</span>}</span>
     if (key === 'roe') return formatPercent(valueAt(asset, key))
-    if (key === 'retorno' || key === 'retornoProventos') return <span className={(valueAt(asset, key) ?? 0) >= 0 ? 'text-positive' : 'text-negative'}>{formatCurrency(asset.posicao?.[key === 'retorno' ? 'rendimento' : 'rendimento_com_proventos'])}<small> ({formatPercent(valueAt(asset, key))})</small></span>
+    if (key === 'retorno' || key === 'retornoProventos') return <span className={(valueAt(asset, key) ?? 0) >= 0 ? 'text-positive' : 'text-negative'}>{formatCurrency(key === 'retorno' ? capitalReturnValue(asset) : totalReturnValue(asset))}<small> ({formatPercent(valueAt(asset, key))})</small></span>
     if (key === 'pl') return formatNumber(valueAt(asset, key))
     if (key === 'preco' || key === 'pm') return formatCurrency(valueAt(asset, key))
+    if (key === 'saldoAgora' || key === 'totalInvestido') return formatCurrency(valueAt(asset, key))
     return formatNumber(valueAt(asset, key))
   }
   return <>
       <tr id={`asset-${asset.ticker}`} className={`${loss ? 'loss-row' : ''} ${isExpanded ? 'expanded-row' : ''}`}>
-      <td className="asset-identity"><button className="ticker-button" aria-expanded={isExpanded} onClick={onExpand}>{asset.ticker}</button>{asset.fii?.classificacao && <span className={`mini-badge ${asset.fii.classificacao === 'papel' ? 'badge-amber' : 'badge-blue'}`}>{asset.fii.classificacao}</span>}{asset.tipo_ativo !== 'FII' && asset.tipo_ativo !== 'ACAO' && <span className="mini-badge badge-amber">Tipo não reconhecido</span>}<span className="asset-subtitle">{asset.fii?.subtipo ?? asset.indicadores?.segmento ?? asset.acao?.setor ?? asset.nome ?? '—'}</span>{loss && <span className="mini-badge badge-red">Perda</span>}{config.alerts.AL02.enabled && asset.posicao?.rentabilidade_com_proventos != null && asset.posicao.rentabilidade_com_proventos <= -(config.alerts.AL02.threshold ?? 30) / 100 && <span className="mini-badge badge-red">Perda c/ proventos</span>}{pendingFacts(asset).length > 0 && config.alerts.AL03.enabled && <span className="mini-badge badge-amber">Evento pendente</span>}{config.alerts.AL04.enabled && pendingFacts(asset).some((fact) => fact.categoria === 'votacao' || Boolean(fact.data_votacao)) && <span className="mini-badge badge-amber">Votação</span>}{risk && <span className="mini-badge badge-red">&lt; R$ 1</span>}</td>
-      {columns.map((column) => <td key={column.key} className="numeric-cell">{priceValue(column.key)}</td>)}
-      <td><button className="facts-button" aria-label={`${facts.length} fatos relevantes de ${asset.ticker}`} onClick={() => onModal({ kind: 'facts', asset })}><FileText size={13} />{facts.length}</button></td>
+      <td className="asset-identity"><div className="asset-identity-content"><button className="ticker-button" aria-expanded={isExpanded} onClick={onExpand}>{asset.ticker}</button>{asset.fii?.classificacao && <span className={`mini-badge ${asset.fii.classificacao === 'papel' ? 'badge-amber' : 'badge-blue'}`}>{asset.fii.classificacao}</span>}{asset.tipo_ativo !== 'FII' && asset.tipo_ativo !== 'ACAO' && <span className="mini-badge badge-amber">Tipo não reconhecido</span>}<span className="asset-subtitle">{asset.fii?.subtipo ?? asset.indicadores?.segmento ?? asset.acao?.setor ?? asset.nome ?? '—'}</span>{loss && <span className="mini-badge badge-red">Perda</span>}{config.alerts.AL02.enabled && (totalReturnPercent(asset) ?? Infinity) <= -(config.alerts.AL02.threshold ?? 30) / 100 && <span className="mini-badge badge-red">Perda c/ proventos</span>}{pendingFacts(asset).length > 0 && config.alerts.AL03.enabled && <span className="mini-badge badge-amber">Evento pendente</span>}{config.alerts.AL04.enabled && pendingFacts(asset).some((fact) => fact.categoria === 'votacao' || Boolean(fact.data_votacao)) && <span className="mini-badge badge-amber">Votação</span>}{risk && <span className="mini-badge badge-red">&lt; R$ 1</span>}</div></td>
+      <td className="quantity-cell numeric-cell" data-label="Quantidade">{formatNumber(asset.posicao?.quantidade, 0)}</td>
+      {columns.map((column) => <td key={column.key} className="numeric-cell" data-label={column.label}>{priceValue(column.key)}</td>)}
+      <td data-label="Fatos"><button className="facts-button" aria-label={`${facts.length} fatos relevantes de ${asset.ticker}`} onClick={() => onModal({ kind: 'facts', asset })}><FileText size={13} />{facts.length}</button></td>
       <td><button className={`expand-button ${isExpanded ? 'expanded' : ''}`} aria-label={isExpanded ? `Recolher ${asset.ticker}` : `Expandir ${asset.ticker}`} aria-expanded={isExpanded} onClick={onExpand}>{isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button></td>
     </tr>
-    {isExpanded && <tr className="detail-row"><td colSpan={columns.length + 3}><AssetDetails asset={asset} onModal={onModal} /></td></tr>}
+    {isExpanded && <tr className="detail-row"><td colSpan={columns.length + 4}><AssetDetails asset={asset} onModal={onModal} /></td></tr>}
   </>
 }
 
@@ -436,7 +471,7 @@ function AssetDetails({ asset, onModal }: { asset: Asset; onModal: (state: Modal
   const [hiddenTypes, setHiddenTypes] = useState<string[]>([])
   const position = asset.posicao
   const fields: [string, Maybe<string | number>][] = [
-    ['Quantidade', formatNumber(position?.quantidade, 0)], ['Total investido', formatCurrency(position?.total_investido)], ['Valor atual', formatCurrency((position?.quantidade ?? 0) * (position?.preco_atual ?? 0))], ['Variação no dia', formatPercent(position?.variacao_dia)], ['PM c/ proventos', formatCurrency(position?.preco_medio_com_proventos)],
+    ['Quantidade', formatNumber(position?.quantidade, 0)], ['Total investido', formatCurrency(investedValue(asset))], ['Valor atual', formatCurrency((position?.quantidade ?? 0) * (position?.preco_atual ?? 0))], ['Variação no dia', formatPercent(position?.variacao_dia)], ['PM c/ proventos', formatCurrency(position?.preco_medio_com_proventos)],
   ]
   const facts = asset.fatos_relevantes ?? []
   const dividends = useMemo(() => makeDividendSeries(asset.historico_proventos ?? [], dividendPeriod), [asset.historico_proventos, dividendPeriod])
@@ -516,7 +551,7 @@ function Overview({ portfolio }: { portfolio: Portfolio }) {
     benchmarkData.set(point.data, entry)
   }
   const benchmarks = [...benchmarkData.values()]
-  const ranked = assets.filter((asset) => asset.posicao?.rentabilidade_com_proventos != null).sort((a, b) => (b.posicao?.rentabilidade_com_proventos ?? 0) - (a.posicao?.rentabilidade_com_proventos ?? 0))
+  const ranked = assets.filter((asset) => totalReturnPercent(asset) != null).sort((a, b) => (totalReturnPercent(b) ?? 0) - (totalReturnPercent(a) ?? 0))
   const leaders = ranked.slice(0, 3)
   const laggards = [...ranked].reverse().slice(0, 3)
   return <section id="visao-geral" className="overview-section section-anchor"><div className="section-eyebrow"><Activity size={15} /><span>Visão geral da carteira</span><small>Consolidado · considera todos os ativos, independentemente dos filtros</small></div><div className="overview-grid">
@@ -526,7 +561,7 @@ function Overview({ portfolio }: { portfolio: Portfolio }) {
     <article className="overview-card"><div className="overview-card-title">Exposição geográfica dos FIIs<span>% da receita</span></div>{geographyData.length ? <div className="segment-bars">{geographyData.map((item, index) => <div className="segment-bar-row" key={item.name}><span>{item.name}</span><b>{formatPercent(geographyTotal ? item.value / geographyTotal : null)}</b><div><i style={{ width: `${geographyTotal ? item.value / geographyTotal * 100 : 0}%`, background: COLORS[index % COLORS.length] }} /></div></div>)}</div> : <div className="overview-empty">Dados de UF não informados</div>}</article>
     <article className="overview-card income-card"><div className="overview-card-title">Projeção de renda mensal<span><Banknote size={15} /></span></div><strong className="income-value">{formatCurrency(income12m)}</strong><p>Média mensal com base nos proventos por cota dos últimos 12 meses.</p><div className="income-upcoming">Próximos pagamentos anunciados<strong>{formatCurrency(upcomingIncome)}</strong></div><div className="income-caption"><ShieldCheck size={14} />Renda estimada da carteira inteira</div></article>
     <article className="overview-card benchmark-card"><div className="overview-card-title">Rentabilidade e benchmarks<span>Acumulado</span></div>{benchmarks.length ? <div className="benchmark-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={benchmarks}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="date" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} minTickGap={25} /><YAxis tickFormatter={(value) => formatPercent(Number(value))} width={45} tick={{ fontSize: 9 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => formatPercent(Number(value))} /><Line dataKey="cdi" name="CDI" stroke={COLORS[2]} dot={false} strokeWidth={2} /><Line dataKey="ifix" name="IFIX" stroke={COLORS[0]} dot={false} strokeWidth={2} /><Line dataKey="ibovespa" name="Ibovespa" stroke={COLORS[1]} dot={false} strokeWidth={2} /></LineChart></ResponsiveContainer></div> : <div className="overview-empty">Benchmarks não informados</div>}<div className="benchmark-legend"><span><i style={{ background: COLORS[2] }} />CDI</span><span><i style={{ background: COLORS[0] }} />IFIX</span><span><i style={{ background: COLORS[1] }} />Ibovespa</span></div></article>
-    <article className="overview-card ranking-card"><div className="overview-card-title">Destaques de rendimento<span>Com proventos</span></div><div className="ranking-group"><strong>Maiores rendimentos</strong>{leaders.map((asset) => <div key={asset.ticker}><b>{asset.ticker}</b><span>{formatPercent(asset.posicao?.rentabilidade_com_proventos)}</span></div>)}</div><div className="ranking-group ranking-loss"><strong>Menores rendimentos</strong>{laggards.map((asset) => <div key={asset.ticker}><b>{asset.ticker}</b><span>{formatPercent(asset.posicao?.rentabilidade_com_proventos)}</span></div>)}</div>{!ranked.length && <div className="overview-empty">Rentabilidade não informada</div>}</article>
+    <article className="overview-card ranking-card"><div className="overview-card-title">Destaques de rendimento<span>Com proventos</span></div><div className="ranking-group"><strong>Maiores rendimentos</strong>{leaders.map((asset) => <div key={asset.ticker}><b>{asset.ticker}</b><span>{formatPercent(totalReturnPercent(asset))}</span></div>)}</div><div className="ranking-group ranking-loss"><strong>Menores rendimentos</strong>{laggards.map((asset) => <div key={asset.ticker}><b>{asset.ticker}</b><span>{formatPercent(totalReturnPercent(asset))}</span></div>)}</div>{!ranked.length && <div className="overview-empty">Rentabilidade não informada</div>}</article>
   </div></section>
 }
 
