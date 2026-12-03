@@ -9,7 +9,7 @@ Aplicação web para acompanhar uma carteira pessoal de fundos imobiliários (FI
 3. A aplicação exibe os dados em uma página com resumo, seções de FIIs e ações e visão geral. Há filtros e ordenação, detalhes expansíveis, gráficos e alertas configuráveis.
 4. A carteira e as preferências ficam no `localStorage` do navegador. A aplicação não tem backend e não envia os dados da carteira a um servidor. Limpar os dados do navegador remove a carteira salva.
 
-O JSON é produzido por um processo externo; a aplicação não lê relatórios de corretora nem busca dados de mercado. Para instruções de preparação do arquivo, consulte [`docs/prompts/gerar-json-carteira.md`](docs/prompts/gerar-json-carteira.md).
+O JSON é produzido por um processo externo; a aplicação não lê relatórios de corretora nem busca dados de mercado. Para instruções de preparação do arquivo, consulte [`references/gerar-json-carteira.md`](.agents/skills/create-json/references/gerar-json-carteira.md).
 
 ## Como executar
 
