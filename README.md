@@ -16,7 +16,6 @@ O JSON é produzido por um processo externo; a aplicação não lê relatórios 
 ### Requisitos
 
 - Node.js 24 ou compatível com as dependências do projeto e npm.
-- Alternativamente, Docker e GNU Make.
 
 ### Desenvolvimento com Node.js
 
@@ -33,16 +32,6 @@ Abra o endereço mostrado no terminal (normalmente `http://localhost:5173`). Par
 npm run dev -- --host
 ```
 
-### Desenvolvimento com Docker
-
-O `Makefile` usa a imagem `node:24-alpine`. Com Docker e Make instalados, execute:
-
-```bash
-make dev
-```
-
-O servidor fica disponível em `http://localhost:5173`.
-
 ### Build de produção e pré-visualização
 
 ```bash
@@ -50,7 +39,7 @@ npm run build
 npm run preview
 ```
 
-O build gera os arquivos estáticos em `dist/`; o comando de pré-visualização serve esse build localmente, normalmente em `http://localhost:4173`. Com Docker e Make, use `make build` e `make preview`.
+O build gera os arquivos estáticos em `dist/`; o comando de pré-visualização serve esse build localmente, normalmente em `http://localhost:4173`.
 
 ## Comandos úteis
 
@@ -59,5 +48,5 @@ O build gera os arquivos estáticos em `dist/`; o comando de pré-visualização
 | `npm run dev` | Inicia o servidor de desenvolvimento Vite. |
 | `npm run build` | Verifica os projetos TypeScript e gera o build de produção. |
 | `npm run preview` | Pré-visualiza localmente o build de produção. |
-| `npm run lint` | Executa o ESLint. |
+| `npm run lint` | Script de lint definido, mas depende do ESLint, que ainda não está listado em `package.json`; em uma instalação limpa, o comando falha com `eslint: command not found`. |
 
