@@ -48,5 +48,5 @@ O build gera os arquivos estáticos em `dist/`; o comando de pré-visualização
 | `npm run dev` | Inicia o servidor de desenvolvimento Vite. |
 | `npm run build` | Verifica os projetos TypeScript e gera o build de produção. |
 | `npm run preview` | Pré-visualiza localmente o build de produção. |
-| `npm run lint` | Script de lint definido, mas depende do ESLint, que ainda não está listado em `package.json`; em uma instalação limpa, o comando falha com `eslint: command not found`. |
+| `npm run lint` | Verifica arquivos JavaScript e TypeScript com ESLint, incluindo regras de Hooks do React. |
 
